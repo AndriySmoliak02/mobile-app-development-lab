@@ -7,12 +7,14 @@ environment:
   sdk: ^3.13.4
 
 dependencies:
+  connectivity_plus: ^7.3.2
   crypto: ^3.0.8
   flutter:
     sdk: flutter
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   material_ui: ^1.11.1
+  mqtt_client: ^10.14.0
 
 dev_dependencies:
   flutter_test:
