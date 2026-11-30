@@ -93,9 +93,12 @@ class SmartSyncApp extends StatelessWidget {
         '/dashboard': (context) => HomeScreen(
           routineRepository: routineRepository,
           connectivityService: connectivityService,
+          mqttService: mqttService,
         ),
-        '/profile': (context) =>
-            UserProfileScreen(authRepository: userRepository),
+        '/profile': (context) => UserProfileScreen(
+          authRepository: userRepository,
+          mqttService: mqttService,
+        ),
       },
     );
   }

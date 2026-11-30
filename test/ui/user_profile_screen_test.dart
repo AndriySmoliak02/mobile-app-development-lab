@@ -8,9 +8,12 @@ import '../helpers/mocks.dart';
 
 void main() {
   late MockAuthRepository mockAuthRepository;
+  late MockMqttService mockMqttService;
 
   setUp(() {
     mockAuthRepository = MockAuthRepository();
+    mockMqttService = MockMqttService();
+    stubMockMqttService(mockMqttService);
   });
 
   Future<void> pumpProfileScreen(WidgetTester tester, {User? user}) async {
@@ -22,8 +25,10 @@ void main() {
         initialRoute: '/profile',
         routes: {
           '/': (context) => const Scaffold(body: Text('Start')),
-          '/profile': (context) =>
-              UserProfileScreen(authRepository: mockAuthRepository),
+          '/profile': (context) => UserProfileScreen(
+            authRepository: mockAuthRepository,
+            mqttService: mockMqttService,
+          ),
         },
       ),
     );

@@ -1,13 +1,19 @@
 import 'package:flutter_app/domain/models/user.dart';
 import 'package:flutter_app/domain/repositories/i_user_repository.dart';
+import 'package:flutter_app/domain/services/i_mqtt_service.dart';
 import 'package:flutter_app/ui/widgets/centered_content.dart';
 import 'package:flutter_app/ui/widgets/confirm_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final IUserRepository authRepository;
+  final IMqttService mqttService;
 
-  const UserProfileScreen({required this.authRepository, super.key});
+  const UserProfileScreen({
+    required this.authRepository,
+    required this.mqttService,
+    super.key,
+  });
 
   @override
   State<UserProfileScreen> createState() => _UserProfileScreenState();
@@ -54,6 +60,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     setState(() => _isLoggingOut = true);
 
     try {
+      widget.mqttService.disconnect();
       await widget.authRepository.logout();
       if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);

@@ -11,6 +11,7 @@ import '../helpers/mocks.dart';
 void main() {
   late MockRoutineRepository mockRoutineRepository;
   late MockConnectivityService mockConnectivityService;
+  late MockMqttService mockMqttService;
 
   setUpAll(() {
     registerFallbackValue(FakeRoutine());
@@ -19,10 +20,12 @@ void main() {
   setUp(() {
     mockRoutineRepository = MockRoutineRepository();
     mockConnectivityService = MockConnectivityService();
+    mockMqttService = MockMqttService();
     when(() => mockConnectivityService.hasConnection())
         .thenAnswer((_) async => true);
     when(() => mockConnectivityService.onConnectivityChanged)
         .thenAnswer((_) => const Stream<bool>.empty());
+    stubMockMqttService(mockMqttService);
   });
 
   Future<void> pumpHomeScreen(
@@ -37,6 +40,7 @@ void main() {
         home: HomeScreen(
           routineRepository: mockRoutineRepository,
           connectivityService: mockConnectivityService,
+          mqttService: mockMqttService,
         ),
       ),
     );

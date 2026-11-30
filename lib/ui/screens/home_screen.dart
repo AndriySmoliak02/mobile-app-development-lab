@@ -2,23 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_app/domain/models/routine.dart';
+import 'package:flutter_app/domain/models/sensor_reading.dart';
 import 'package:flutter_app/domain/repositories/i_routine_repository.dart';
 import 'package:flutter_app/domain/services/i_connectivity_service.dart';
+import 'package:flutter_app/domain/services/i_mqtt_service.dart';
 import 'package:flutter_app/ui/utils/routine_icons.dart';
 import 'package:flutter_app/ui/widgets/centered_content.dart';
 import 'package:flutter_app/ui/widgets/confirm_dialog.dart';
 import 'package:flutter_app/ui/widgets/offline_banner.dart';
 import 'package:flutter_app/ui/widgets/routine_card.dart';
 import 'package:flutter_app/ui/widgets/routine_form_dialog.dart';
+import 'package:flutter_app/ui/widgets/sensor_status_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 class HomeScreen extends StatefulWidget {
   final IRoutineRepository routineRepository;
   final IConnectivityService connectivityService;
+  final IMqttService mqttService;
 
   const HomeScreen({
     required this.routineRepository,
     required this.connectivityService,
+    required this.mqttService,
     super.key,
   });
 
@@ -31,11 +36,18 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   bool _isMutating = false;
   bool _isOffline = false;
+  late MqttStatus _mqttStatus;
+  SensorReading? _latestReading;
   StreamSubscription<bool>? _connectivitySubscription;
+  StreamSubscription<MqttStatus>? _mqttStatusSubscription;
+  StreamSubscription<SensorReading>? _mqttReadingSubscription;
 
   @override
   void initState() {
     super.initState();
+    _mqttStatus = widget.mqttService.currentStatus;
+    _latestReading = widget.mqttService.latestReading;
+    _initMqtt();
     _initConnectivity();
     _loadRoutines();
   }
@@ -43,7 +55,20 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _connectivitySubscription?.cancel();
+    _mqttStatusSubscription?.cancel();
+    _mqttReadingSubscription?.cancel();
     super.dispose();
+  }
+
+  void _initMqtt() {
+    _mqttStatusSubscription = widget.mqttService.status.listen((status) {
+      if (!mounted) return;
+      setState(() => _mqttStatus = status);
+    });
+    _mqttReadingSubscription = widget.mqttService.readings.listen((reading) {
+      if (!mounted) return;
+      setState(() => _latestReading = reading);
+    });
   }
 
   void _initConnectivity() {
@@ -51,6 +76,11 @@ class _HomeScreenState extends State<HomeScreen> {
         .listen((isOnline) {
           if (!mounted) return;
           setState(() => _isOffline = !isOnline);
+          if (isOnline) {
+            unawaited(widget.mqttService.connect());
+          } else {
+            widget.mqttService.disconnect();
+          }
         });
     _checkInitialConnectivity();
   }
@@ -59,6 +89,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final isOnline = await widget.connectivityService.hasConnection();
     if (!mounted) return;
     setState(() => _isOffline = !isOnline);
+    if (isOnline) {
+      unawaited(widget.mqttService.connect());
+    }
+  }
+
+  void _handleReconnect() {
+    if (_isOffline || _mqttStatus == MqttStatus.connecting) return;
+    unawaited(widget.mqttService.connect());
   }
 
   Future<void> _loadRoutines() async {
@@ -153,6 +191,19 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         OfflineBanner(isOffline: _isOffline),
         if (_isMutating) const LinearProgressIndicator(),
+        CenteredContent(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: SensorStatusCard(
+              broker: widget.mqttService.broker,
+              topic: widget.mqttService.topic,
+              status: _mqttStatus,
+              latestReading: _latestReading,
+              isOffline: _isOffline,
+              onReconnect: _handleReconnect,
+            ),
+          ),
+        ),
         Expanded(
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
