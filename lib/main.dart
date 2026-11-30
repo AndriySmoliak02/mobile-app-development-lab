@@ -2,11 +2,13 @@ import 'package:flutter_app/data/adapters/routine_adapter.dart';
 import 'package:flutter_app/data/adapters/user_adapter.dart';
 import 'package:flutter_app/data/repositories/hive_routine_repository.dart';
 import 'package:flutter_app/data/repositories/hive_user_repository.dart';
+import 'package:flutter_app/data/services/connectivity_service.dart';
 import 'package:flutter_app/domain/constants/default_routines.dart';
 import 'package:flutter_app/domain/models/routine.dart';
 import 'package:flutter_app/domain/models/user.dart';
 import 'package:flutter_app/domain/repositories/i_routine_repository.dart';
 import 'package:flutter_app/domain/repositories/i_user_repository.dart';
+import 'package:flutter_app/domain/services/i_connectivity_service.dart';
 import 'package:flutter_app/ui/screens/home_screen.dart';
 import 'package:flutter_app/ui/screens/login_screen.dart';
 import 'package:flutter_app/ui/screens/registration_screen.dart';
@@ -28,6 +30,7 @@ Future<void> main() async {
   final IRoutineRepository routineRepository = HiveRoutineRepository(
     routinesBox,
   );
+  final IConnectivityService connectivityService = ConnectivityService();
 
   if (settingsBox.get('routinesSeeded') != true) {
     if (routinesBox.isEmpty) {
@@ -44,6 +47,7 @@ Future<void> main() async {
     SmartSyncApp(
       userRepository: userRepository,
       routineRepository: routineRepository,
+      connectivityService: connectivityService,
       initialRoute: currentUser != null ? '/dashboard' : '/',
     ),
   );
@@ -52,11 +56,13 @@ Future<void> main() async {
 class SmartSyncApp extends StatelessWidget {
   final IUserRepository userRepository;
   final IRoutineRepository routineRepository;
+  final IConnectivityService connectivityService;
   final String initialRoute;
 
   const SmartSyncApp({
     required this.userRepository,
     required this.routineRepository,
+    required this.connectivityService,
     required this.initialRoute,
     super.key,
   });

@@ -2,11 +2,14 @@ import 'package:flutter_app/domain/models/routine.dart';
 import 'package:flutter_app/domain/models/user.dart';
 import 'package:flutter_app/domain/repositories/i_routine_repository.dart';
 import 'package:flutter_app/domain/repositories/i_user_repository.dart';
+import 'package:flutter_app/domain/services/i_connectivity_service.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockAuthRepository extends Mock implements IUserRepository {}
 
 class MockRoutineRepository extends Mock implements IRoutineRepository {}
+
+class MockConnectivityService extends Mock implements IConnectivityService {}
 
 class FakeRoutine extends Fake implements Routine {}
 

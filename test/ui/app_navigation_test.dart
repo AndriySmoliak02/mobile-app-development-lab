@@ -11,10 +11,12 @@ import '../helpers/mocks.dart';
 void main() {
   late MockAuthRepository mockAuthRepository;
   late MockRoutineRepository mockRoutineRepository;
+  late MockConnectivityService mockConnectivityService;
 
   setUp(() {
     mockAuthRepository = MockAuthRepository();
     mockRoutineRepository = MockRoutineRepository();
+    mockConnectivityService = MockConnectivityService();
   });
 
   group('Navigation Tests', () {
@@ -55,6 +57,7 @@ void main() {
         SmartSyncApp(
           userRepository: mockAuthRepository,
           routineRepository: mockRoutineRepository,
+          connectivityService: mockConnectivityService,
           initialRoute: '/',
         ),
       );
@@ -84,6 +87,7 @@ void main() {
         SmartSyncApp(
           userRepository: mockAuthRepository,
           routineRepository: mockRoutineRepository,
+          connectivityService: mockConnectivityService,
           initialRoute: '/dashboard',
         ),
       );
