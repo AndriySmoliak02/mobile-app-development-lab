@@ -9,9 +9,13 @@ import '../helpers/mocks.dart';
 
 void main() {
   late MockAuthRepository mockAuthRepository;
+  late MockConnectivityService mockConnectivityService;
 
   setUp(() {
     mockAuthRepository = MockAuthRepository();
+    mockConnectivityService = MockConnectivityService();
+    when(() => mockConnectivityService.hasConnection())
+        .thenAnswer((_) async => true);
   });
 
   Future<void> pumpLoginScreen(WidgetTester tester) async {
@@ -19,8 +23,10 @@ void main() {
       MaterialApp(
         initialRoute: '/login',
         routes: {
-          '/login': (context) =>
-              LoginScreen(authRepository: mockAuthRepository),
+          '/login': (context) => LoginScreen(
+            authRepository: mockAuthRepository,
+            connectivityService: mockConnectivityService,
+          ),
           '/dashboard': (context) => const Scaffold(body: Text('Dashboard')),
         },
       ),
@@ -98,6 +104,23 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Invalid email or password.'), findsOneWidget);
+    });
+
+    testWidgets('Blocks login and shows SnackBar when offline', (
+      WidgetTester tester,
+    ) async {
+      when(() => mockConnectivityService.hasConnection())
+          .thenAnswer((_) async => false);
+
+      await pumpLoginScreen(tester);
+      await submitLogin(tester, email: 'user@example.com', password: '1234');
+      await tester.pump();
+
+      expect(
+        find.text('No internet connection. Please connect to log in.'),
+        findsOneWidget,
+      );
+      verifyNever(() => mockAuthRepository.login(any(), any()));
     });
 
     testWidgets('Shows loading indicator while login request is pending', (

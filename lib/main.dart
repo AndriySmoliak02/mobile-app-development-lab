@@ -78,11 +78,16 @@ class SmartSyncApp extends StatelessWidget {
       initialRoute: initialRoute,
       routes: {
         '/': (context) => const StartingScreen(),
-        '/login': (context) => LoginScreen(authRepository: userRepository),
+        '/login': (context) => LoginScreen(
+          authRepository: userRepository,
+          connectivityService: connectivityService,
+        ),
         '/register': (context) =>
             RegistrationScreen(authRepository: userRepository),
-        '/dashboard': (context) =>
-            HomeScreen(routineRepository: routineRepository),
+        '/dashboard': (context) => HomeScreen(
+          routineRepository: routineRepository,
+          connectivityService: connectivityService,
+        ),
         '/profile': (context) =>
             UserProfileScreen(authRepository: userRepository),
       },

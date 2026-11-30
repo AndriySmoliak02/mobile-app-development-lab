@@ -17,6 +17,10 @@ void main() {
     mockAuthRepository = MockAuthRepository();
     mockRoutineRepository = MockRoutineRepository();
     mockConnectivityService = MockConnectivityService();
+    when(() => mockConnectivityService.hasConnection())
+        .thenAnswer((_) async => true);
+    when(() => mockConnectivityService.onConnectivityChanged)
+        .thenAnswer((_) => const Stream<bool>.empty());
   });
 
   group('Navigation Tests', () {
@@ -27,8 +31,10 @@ void main() {
         MaterialApp(
           initialRoute: '/login',
           routes: {
-            '/login': (context) =>
-                LoginScreen(authRepository: mockAuthRepository),
+            '/login': (context) => LoginScreen(
+              authRepository: mockAuthRepository,
+              connectivityService: mockConnectivityService,
+            ),
             '/register': (context) =>
                 RegistrationScreen(authRepository: mockAuthRepository),
           },

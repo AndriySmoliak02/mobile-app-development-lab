@@ -1,4 +1,5 @@
 import 'package:flutter_app/domain/repositories/i_user_repository.dart';
+import 'package:flutter_app/domain/services/i_connectivity_service.dart';
 import 'package:flutter_app/domain/validators/auth_validator.dart';
 import 'package:flutter_app/ui/widgets/auth_layout.dart';
 import 'package:flutter_app/ui/widgets/form_error_text.dart';
@@ -8,8 +9,13 @@ import 'package:material_ui/material_ui.dart';
 
 class LoginScreen extends StatefulWidget {
   final IUserRepository authRepository;
+  final IConnectivityService connectivityService;
 
-  const LoginScreen({required this.authRepository, super.key});
+  const LoginScreen({
+    required this.authRepository,
+    required this.connectivityService,
+    super.key,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -40,6 +46,23 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
+      final isConnected = await widget.connectivityService.hasConnection();
+      if (!mounted) return;
+
+      if (!isConnected) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'No internet connection. Please connect to log in.',
+              ),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        return;
+      }
+
       final success = await widget.authRepository.login(
         _emailController.text.trim(),
         _passwordController.text,

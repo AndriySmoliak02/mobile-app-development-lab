@@ -1,17 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_app/domain/models/routine.dart';
 import 'package:flutter_app/domain/repositories/i_routine_repository.dart';
+import 'package:flutter_app/domain/services/i_connectivity_service.dart';
 import 'package:flutter_app/ui/utils/routine_icons.dart';
 import 'package:flutter_app/ui/widgets/centered_content.dart';
 import 'package:flutter_app/ui/widgets/confirm_dialog.dart';
+import 'package:flutter_app/ui/widgets/offline_banner.dart';
 import 'package:flutter_app/ui/widgets/routine_card.dart';
 import 'package:flutter_app/ui/widgets/routine_form_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 class HomeScreen extends StatefulWidget {
   final IRoutineRepository routineRepository;
+  final IConnectivityService connectivityService;
 
-  const HomeScreen({required this.routineRepository, super.key});
+  const HomeScreen({
+    required this.routineRepository,
+    required this.connectivityService,
+    super.key,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -21,11 +30,35 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Routine> _routines = [];
   bool _isLoading = true;
   bool _isMutating = false;
+  bool _isOffline = false;
+  StreamSubscription<bool>? _connectivitySubscription;
 
   @override
   void initState() {
     super.initState();
+    _initConnectivity();
     _loadRoutines();
+  }
+
+  @override
+  void dispose() {
+    _connectivitySubscription?.cancel();
+    super.dispose();
+  }
+
+  void _initConnectivity() {
+    _connectivitySubscription = widget.connectivityService.onConnectivityChanged
+        .listen((isOnline) {
+          if (!mounted) return;
+          setState(() => _isOffline = !isOnline);
+        });
+    _checkInitialConnectivity();
+  }
+
+  Future<void> _checkInitialConnectivity() async {
+    final isOnline = await widget.connectivityService.hasConnection();
+    if (!mounted) return;
+    setState(() => _isOffline = !isOnline);
   }
 
   Future<void> _loadRoutines() async {
@@ -116,15 +149,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
     return Column(
       children: [
+        OfflineBanner(isOffline: _isOffline),
         if (_isMutating) const LinearProgressIndicator(),
         Expanded(
-          child: _routines.isEmpty
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _routines.isEmpty
               ? const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_app/domain/models/routine.dart';
 import 'package:flutter_app/ui/screens/home_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import '../helpers/mocks.dart';
 
 void main() {
   late MockRoutineRepository mockRoutineRepository;
+  late MockConnectivityService mockConnectivityService;
 
   setUpAll(() {
     registerFallbackValue(FakeRoutine());
@@ -15,6 +18,11 @@ void main() {
 
   setUp(() {
     mockRoutineRepository = MockRoutineRepository();
+    mockConnectivityService = MockConnectivityService();
+    when(() => mockConnectivityService.hasConnection())
+        .thenAnswer((_) async => true);
+    when(() => mockConnectivityService.onConnectivityChanged)
+        .thenAnswer((_) => const Stream<bool>.empty());
   });
 
   Future<void> pumpHomeScreen(
@@ -25,7 +33,12 @@ void main() {
         .thenAnswer((_) async => routines);
 
     await tester.pumpWidget(
-      MaterialApp(home: HomeScreen(routineRepository: mockRoutineRepository)),
+      MaterialApp(
+        home: HomeScreen(
+          routineRepository: mockRoutineRepository,
+          connectivityService: mockConnectivityService,
+        ),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -224,6 +237,66 @@ void main() {
 
       verify(() => mockRoutineRepository.deleteRoutine('1')).called(1);
       expect(find.text('No routines yet. Tap + to add one.'), findsOneWidget);
+    });
+
+    testWidgets('Shows offline banner immediately when launched offline', (
+      WidgetTester tester,
+    ) async {
+      when(() => mockConnectivityService.hasConnection())
+          .thenAnswer((_) async => false);
+
+      await pumpHomeScreen(tester, routines: const [testRoutine]);
+
+      expect(
+        find.text('No internet connection — limited offline mode'),
+        findsOneWidget,
+      );
+      expect(find.text('07:00 AM - Morning Wakeup'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Shows and hides offline banner in real time on connectivity changes',
+      (WidgetTester tester) async {
+        final controller = StreamController<bool>.broadcast();
+        addTearDown(controller.close);
+        when(() => mockConnectivityService.onConnectivityChanged)
+            .thenAnswer((_) => controller.stream);
+
+        await pumpHomeScreen(tester);
+        expect(
+          find.text('No internet connection — limited offline mode'),
+          findsNothing,
+        );
+
+        controller.add(false);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('No internet connection — limited offline mode'),
+          findsOneWidget,
+        );
+
+        controller.add(true);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('No internet connection — limited offline mode'),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets('Cancels connectivity subscription on dispose', (
+      WidgetTester tester,
+    ) async {
+      final controller = StreamController<bool>();
+      addTearDown(controller.close);
+      when(() => mockConnectivityService.onConnectivityChanged)
+          .thenAnswer((_) => controller.stream);
+
+      await pumpHomeScreen(tester);
+      expect(controller.hasListener, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(controller.hasListener, isFalse);
     });
   });
 }
