@@ -12,15 +12,18 @@ void main() {
   late MockAuthRepository mockAuthRepository;
   late MockRoutineRepository mockRoutineRepository;
   late MockConnectivityService mockConnectivityService;
+  late MockMqttService mockMqttService;
 
   setUp(() {
     mockAuthRepository = MockAuthRepository();
     mockRoutineRepository = MockRoutineRepository();
     mockConnectivityService = MockConnectivityService();
+    mockMqttService = MockMqttService();
     when(() => mockConnectivityService.hasConnection())
         .thenAnswer((_) async => true);
     when(() => mockConnectivityService.onConnectivityChanged)
         .thenAnswer((_) => const Stream<bool>.empty());
+    stubMockMqttService(mockMqttService);
   });
 
   group('Navigation Tests', () {
@@ -64,6 +67,7 @@ void main() {
           userRepository: mockAuthRepository,
           routineRepository: mockRoutineRepository,
           connectivityService: mockConnectivityService,
+          mqttService: mockMqttService,
           initialRoute: '/',
         ),
       );
@@ -94,6 +98,7 @@ void main() {
           userRepository: mockAuthRepository,
           routineRepository: mockRoutineRepository,
           connectivityService: mockConnectivityService,
+          mqttService: mockMqttService,
           initialRoute: '/dashboard',
         ),
       );
