@@ -72,6 +72,7 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Log Out'));
       await tester.pumpAndSettle();
 
+      verify(() => mockMqttService.disconnect()).called(1);
       verify(() => mockAuthRepository.logout()).called(1);
       expect(find.text('Start'), findsOneWidget);
     });
@@ -86,6 +87,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Are you sure you want to log out?'), findsNothing);
+      verifyNever(() => mockMqttService.disconnect());
       verifyNever(() => mockAuthRepository.logout());
     });
   });

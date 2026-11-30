@@ -108,5 +108,42 @@ void main() {
       expect(find.text('07:00 AM - Morning Wakeup'), findsOneWidget);
       verify(() => mockRoutineRepository.getAllRoutines()).called(1);
     });
+
+    testWidgets(
+      'Renders HomeScreen with offline warning on offline auto-login',
+      (WidgetTester tester) async {
+        when(() => mockConnectivityService.hasConnection())
+            .thenAnswer((_) async => false);
+        when(() => mockRoutineRepository.getAllRoutines()).thenAnswer(
+          (_) async => const [
+            Routine(
+              id: '1',
+              time: '07:00 AM',
+              title: 'Morning Wakeup',
+              subtitle: 'Lights ON',
+              icon: 'wb_sunny',
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          SmartSyncApp(
+            userRepository: mockAuthRepository,
+            routineRepository: mockRoutineRepository,
+            connectivityService: mockConnectivityService,
+            mqttService: mockMqttService,
+            initialRoute: '/dashboard',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('No internet connection — limited offline mode'),
+          findsOneWidget,
+        );
+        expect(find.text('07:00 AM - Morning Wakeup'), findsOneWidget);
+        verifyNever(() => mockMqttService.connect());
+      },
+    );
   });
 }

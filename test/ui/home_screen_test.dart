@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_app/domain/models/routine.dart';
+import 'package:flutter_app/domain/models/sensor_reading.dart';
 import 'package:flutter_app/ui/screens/home_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -301,6 +302,112 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       expect(controller.hasListener, isFalse);
+    });
+  });
+
+  group('HomeScreen MQTT & Lifecycle Tests', () {
+    testWidgets('Connects MQTT on startup when online and skips when offline', (
+      WidgetTester tester,
+    ) async {
+      await pumpHomeScreen(tester);
+      verify(() => mockMqttService.connect()).called(1);
+
+      when(() => mockConnectivityService.hasConnection())
+          .thenAnswer((_) async => false);
+      await pumpHomeScreen(tester);
+      verifyNever(() => mockMqttService.connect());
+    });
+
+    testWidgets(
+      'Updates SensorStatusCard in real time on MQTT status and reading events',
+      (WidgetTester tester) async {
+        final statusController = StreamController<MqttStatus>.broadcast();
+        final readingController = StreamController<SensorReading>.broadcast();
+        addTearDown(statusController.close);
+        addTearDown(readingController.close);
+        when(() => mockMqttService.status)
+            .thenAnswer((_) => statusController.stream);
+        when(() => mockMqttService.readings)
+            .thenAnswer((_) => readingController.stream);
+
+        await pumpHomeScreen(tester);
+        expect(find.text('Waiting for sensor data...'), findsOneWidget);
+
+        statusController.add(MqttStatus.connected);
+        readingController.add(
+          SensorReading(
+            topic: 'smartsynchub/sensor/temperature',
+            payload: '26.4 °C',
+            receivedAt: DateTime(2026, 12, 1, 14, 22, 5),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Connected'), findsOneWidget);
+        expect(find.text('26.4 °C'), findsOneWidget);
+        expect(find.text('Updated: 14:22:05'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Disconnects MQTT when offline and auto-reconnects when online',
+      (WidgetTester tester) async {
+        final connectivityController = StreamController<bool>.broadcast();
+        addTearDown(connectivityController.close);
+        when(() => mockConnectivityService.onConnectivityChanged)
+            .thenAnswer((_) => connectivityController.stream);
+
+        await pumpHomeScreen(tester);
+        verify(() => mockMqttService.connect()).called(1);
+
+        connectivityController.add(false);
+        await tester.pumpAndSettle();
+        verify(() => mockMqttService.disconnect()).called(1);
+        expect(find.text('Offline'), findsOneWidget);
+
+        connectivityController.add(true);
+        await tester.pumpAndSettle();
+        verify(() => mockMqttService.connect()).called(1);
+      },
+    );
+
+    testWidgets('Tapping Reconnect when online triggers mqttService.connect', (
+      WidgetTester tester,
+    ) async {
+      await pumpHomeScreen(tester);
+      verify(() => mockMqttService.connect()).called(1);
+
+      await tester.tap(find.text('Reconnect'));
+      await tester.pumpAndSettle();
+
+      verify(() => mockMqttService.connect()).called(1);
+    });
+
+    testWidgets('Cancels connectivity and MQTT subscriptions on dispose', (
+      WidgetTester tester,
+    ) async {
+      final connectivityController = StreamController<bool>();
+      final statusController = StreamController<MqttStatus>();
+      final readingController = StreamController<SensorReading>();
+      addTearDown(connectivityController.close);
+      addTearDown(statusController.close);
+      addTearDown(readingController.close);
+      when(() => mockConnectivityService.onConnectivityChanged)
+          .thenAnswer((_) => connectivityController.stream);
+      when(() => mockMqttService.status)
+          .thenAnswer((_) => statusController.stream);
+      when(() => mockMqttService.readings)
+          .thenAnswer((_) => readingController.stream);
+
+      await pumpHomeScreen(tester);
+      expect(connectivityController.hasListener, isTrue);
+      expect(statusController.hasListener, isTrue);
+      expect(readingController.hasListener, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(connectivityController.hasListener, isFalse);
+      expect(statusController.hasListener, isFalse);
+      expect(readingController.hasListener, isFalse);
     });
   });
 }
