@@ -24,6 +24,8 @@ class MonitoringTab extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           SensorStatusCard(
+            title: 'Live Thermal Sensor',
+            icon: Icons.thermostat,
             status: status,
             latestReading: latestReading,
             isOffline: isOffline,

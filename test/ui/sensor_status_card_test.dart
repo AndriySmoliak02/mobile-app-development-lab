@@ -6,12 +6,14 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   group('SensorStatusCard Widget Tests', () {
     testWidgets(
-      'Shows waiting message and placeholder without broker or topic details',
+      'Renders provided title, icon, waiting message, and placeholder',
       (WidgetTester tester) async {
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
               body: SensorStatusCard(
+                title: 'Humidity Sensor',
+                icon: Icons.water_drop,
                 status: MqttStatus.disconnected,
                 latestReading: null,
                 isOffline: false,
@@ -21,7 +23,8 @@ void main() {
           ),
         );
 
-        expect(find.text('Live Thermal Sensor'), findsOneWidget);
+        expect(find.text('Humidity Sensor'), findsOneWidget);
+        expect(find.byIcon(Icons.water_drop), findsOneWidget);
         expect(find.text('Disconnected'), findsOneWidget);
         expect(find.text('Waiting for sensor data...'), findsOneWidget);
         expect(find.text('--'), findsOneWidget);
@@ -43,6 +46,8 @@ void main() {
           MaterialApp(
             home: Scaffold(
               body: SensorStatusCard(
+                title: 'Live Thermal Sensor',
+                icon: Icons.thermostat,
                 status: MqttStatus.connected,
                 latestReading: reading,
                 isOffline: false,
@@ -52,6 +57,8 @@ void main() {
           ),
         );
 
+        expect(find.text('Live Thermal Sensor'), findsOneWidget);
+        expect(find.byIcon(Icons.thermostat), findsOneWidget);
         expect(find.text('Connected'), findsOneWidget);
         expect(find.text('23.5 °C'), findsOneWidget);
         expect(find.text('Last received: 09:05:07'), findsOneWidget);
@@ -68,6 +75,8 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: SensorStatusCard(
+              title: 'Live Thermal Sensor',
+              icon: Icons.thermostat,
               status: MqttStatus.connected,
               latestReading: null,
               isOffline: true,
@@ -85,6 +94,8 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: SensorStatusCard(
+              title: 'Live Thermal Sensor',
+              icon: Icons.thermostat,
               status: MqttStatus.connecting,
               latestReading: null,
               isOffline: false,
@@ -108,6 +119,8 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: SensorStatusCard(
+              title: 'Live Thermal Sensor',
+              icon: Icons.thermostat,
               status: MqttStatus.error,
               latestReading: null,
               isOffline: false,

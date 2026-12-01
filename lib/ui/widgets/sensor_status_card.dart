@@ -2,12 +2,16 @@ import 'package:flutter_app/domain/models/sensor_reading.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SensorStatusCard extends StatelessWidget {
+  final String title;
+  final IconData icon;
   final MqttStatus status;
   final SensorReading? latestReading;
   final bool isOffline;
   final VoidCallback onReconnect;
 
   const SensorStatusCard({
+    required this.title,
+    required this.icon,
     required this.status,
     required this.latestReading,
     required this.isOffline,
@@ -60,15 +64,15 @@ class SensorStatusCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.thermostat, color: Colors.teal, size: 22),
-                          SizedBox(width: 8),
+                          Icon(icon, color: Colors.teal, size: 22),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Live Thermal Sensor',
+                              title,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                               ),
