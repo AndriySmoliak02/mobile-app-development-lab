@@ -23,6 +23,13 @@ class HiveRoutineRepository implements IRoutineRepository {
     await _routineBox.put(routine.id, routine);
   }
 
+  Future<void> replaceAll(List<Routine> routines) async {
+    await _routineBox.clear();
+    for (final routine in routines) {
+      await _routineBox.put(routine.id, routine);
+    }
+  }
+
   @override
   Future<void> updateRoutine(Routine routine) async {
     final key = _resolveExistingKey(routine.id) ?? routine.id;

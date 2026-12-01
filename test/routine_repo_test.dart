@@ -66,6 +66,23 @@ void main() {
     });
   });
 
+  group('HiveRoutineRepository - replaceAll', () {
+    test('clears box and stores each new routine by id', () async {
+      final secondRoutine = testRoutine.copyWith(id: '2', title: 'Night Mode');
+      when(() => mockRoutineBox.clear()).thenAnswer((_) async => 1);
+      when(() => mockRoutineBox.put(any<dynamic>(), any<Routine>()))
+          .thenAnswer((_) async {});
+
+      await routineRepository.replaceAll([testRoutine, secondRoutine]);
+
+      verifyInOrder([
+        () => mockRoutineBox.clear(),
+        () => mockRoutineBox.put('1', testRoutine),
+        () => mockRoutineBox.put('2', secondRoutine),
+      ]);
+    });
+  });
+
   group('HiveRoutineRepository - updateRoutine', () {
     test('puts routine under string id when key exists', () async {
       when(() => mockRoutineBox.containsKey(testRoutine.id)).thenReturn(true);
