@@ -2,16 +2,12 @@ import 'package:flutter_app/domain/models/sensor_reading.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SensorStatusCard extends StatelessWidget {
-  final String broker;
-  final String topic;
   final MqttStatus status;
   final SensorReading? latestReading;
   final bool isOffline;
   final VoidCallback onReconnect;
 
   const SensorStatusCard({
-    required this.broker,
-    required this.topic,
     required this.status,
     required this.latestReading,
     required this.isOffline,
@@ -40,123 +36,116 @@ class SensorStatusCard extends StatelessWidget {
     final hh = local.hour.toString().padLeft(2, '0');
     final mm = local.minute.toString().padLeft(2, '0');
     final ss = local.second.toString().padLeft(2, '0');
-    return 'Updated: $hh:$mm:$ss';
+    return 'Last received: $hh:$mm:$ss';
   }
 
   @override
   Widget build(BuildContext context) {
     final (statusLabel, statusColor, statusIcon) = _statusPresentation();
     final reading = latestReading;
+    final isConnected = !isOffline && status == MqttStatus.connected;
     final canReconnect = !isOffline && status != MqttStatus.connecting;
 
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                const Icon(Icons.sensors, color: Colors.teal, size: 22),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Live IoT Sensor',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: statusColor),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(statusIcon, size: 14, color: statusColor),
-                        const SizedBox(width: 4),
-                        Text(
-                          statusLabel,
-                          style: TextStyle(
-                            color: statusColor,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (reading != null)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      reading.payload,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    _formatTimestamp(reading.receivedAt),
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                  ),
-                ],
-              )
-            else
-              Text(
-                'Waiting for sensor data...',
-                style: TextStyle(color: Colors.grey.shade600),
-              ),
-            const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Topic: $topic',
-                        style: TextStyle(
-                          color: Colors.grey.shade700,
-                          fontSize: 12,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+                      const Row(
+                        children: [
+                          Icon(Icons.thermostat, color: Colors.teal, size: 22),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Live Thermal Sensor',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: 8),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: statusColor),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(statusIcon, size: 14, color: statusColor),
+                              const SizedBox(width: 4),
+                              Text(
+                                statusLabel,
+                                style: TextStyle(
+                                  color: statusColor,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Text(
-                        'Broker: $broker',
+                        reading != null
+                            ? _formatTimestamp(reading.receivedAt)
+                            : 'Waiting for sensor data...',
                         style: TextStyle(
-                          color: Colors.grey.shade700,
+                          color: Colors.grey.shade600,
                           fontSize: 12,
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
-                TextButton.icon(
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 140),
+                  child: Text(
+                    reading?.payload ?? '--',
+                    textAlign: TextAlign.end,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: reading == null ? Colors.grey.shade400 : null,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (!isConnected) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
                   onPressed: canReconnect ? onReconnect : null,
                   icon: const Icon(Icons.refresh, size: 18),
                   label: const Text('Reconnect'),
                 ),
-              ],
-            ),
+              ),
+            ],
           ],
         ),
       ),

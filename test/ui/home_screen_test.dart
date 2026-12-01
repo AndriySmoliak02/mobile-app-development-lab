@@ -353,7 +353,7 @@ void main() {
 
         expect(find.text('Connected'), findsOneWidget);
         expect(find.text('26.4 °C'), findsOneWidget);
-        expect(find.text('Updated: 14:22:05'), findsOneWidget);
+        expect(find.text('Last received: 14:22:05'), findsOneWidget);
       },
     );
 
@@ -401,12 +401,12 @@ void main() {
         expect(find.text('My IoT Routines'), findsOneWidget);
         expect(find.text('07:00 AM - Morning Wakeup'), findsOneWidget);
         expect(find.byType(FloatingActionButton), findsOneWidget);
-        expect(find.text('Live IoT Sensor'), findsNothing);
+        expect(find.text('Live Thermal Sensor'), findsNothing);
 
         await selectDrawerTab(tester, 'Monitoring');
 
         expect(find.text('Sensor Monitoring'), findsOneWidget);
-        expect(find.text('Live IoT Sensor'), findsOneWidget);
+        expect(find.text('Live Thermal Sensor'), findsOneWidget);
         expect(find.byType(FloatingActionButton), findsNothing);
         expect(find.text('07:00 AM - Morning Wakeup'), findsNothing);
 
@@ -415,7 +415,7 @@ void main() {
         expect(find.text('My IoT Routines'), findsOneWidget);
         expect(find.text('07:00 AM - Morning Wakeup'), findsOneWidget);
         expect(find.byType(FloatingActionButton), findsOneWidget);
-        expect(find.text('Live IoT Sensor'), findsNothing);
+        expect(find.text('Live Thermal Sensor'), findsNothing);
       },
     );
 

@@ -96,7 +96,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _handleReconnect() {
-    if (_isOffline || _mqttStatus == MqttStatus.connecting) return;
+    if (_isOffline ||
+        _mqttStatus == MqttStatus.connecting ||
+        _mqttStatus == MqttStatus.connected) {
+      return;
+    }
     unawaited(widget.mqttService.connect());
   }
 
@@ -199,8 +203,6 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       case HomeTab.monitoring:
         return MonitoringTab(
-          broker: widget.mqttService.broker,
-          topic: widget.mqttService.topic,
           status: _mqttStatus,
           latestReading: _latestReading,
           isOffline: _isOffline,

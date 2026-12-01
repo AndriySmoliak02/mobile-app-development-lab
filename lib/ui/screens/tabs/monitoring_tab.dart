@@ -4,16 +4,12 @@ import 'package:flutter_app/ui/widgets/sensor_status_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 class MonitoringTab extends StatelessWidget {
-  final String broker;
-  final String topic;
   final MqttStatus status;
   final SensorReading? latestReading;
   final bool isOffline;
   final VoidCallback onReconnect;
 
   const MonitoringTab({
-    required this.broker,
-    required this.topic,
     required this.status,
     required this.latestReading,
     required this.isOffline,
@@ -28,8 +24,6 @@ class MonitoringTab extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           SensorStatusCard(
-            broker: broker,
-            topic: topic,
             status: status,
             latestReading: latestReading,
             isOffline: isOffline,

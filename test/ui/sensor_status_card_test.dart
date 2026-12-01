@@ -6,14 +6,12 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   group('SensorStatusCard Widget Tests', () {
     testWidgets(
-      'Shows waiting message, broker, and topic before data arrives',
+      'Shows waiting message and placeholder without broker or topic details',
       (WidgetTester tester) async {
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
               body: SensorStatusCard(
-                broker: 'broker.hivemq.com',
-                topic: 'smartsynchub/sensor/temperature',
                 status: MqttStatus.disconnected,
                 latestReading: null,
                 isOffline: false,
@@ -23,45 +21,43 @@ void main() {
           ),
         );
 
-        expect(find.text('Live IoT Sensor'), findsOneWidget);
+        expect(find.text('Live Thermal Sensor'), findsOneWidget);
         expect(find.text('Disconnected'), findsOneWidget);
         expect(find.text('Waiting for sensor data...'), findsOneWidget);
-        expect(
-          find.text('Topic: smartsynchub/sensor/temperature'),
-          findsOneWidget,
-        );
-        expect(find.text('Broker: broker.hivemq.com'), findsOneWidget);
+        expect(find.text('--'), findsOneWidget);
+        expect(find.textContaining('hivemq'), findsNothing);
+        expect(find.textContaining('Topic:'), findsNothing);
       },
     );
 
-    testWidgets('Displays Connected status, latest reading, and timestamp', (
-      WidgetTester tester,
-    ) async {
-      final reading = SensorReading(
-        topic: 'smartsynchub/sensor/temperature',
-        payload: '23.5 °C',
-        receivedAt: DateTime(2026, 12, 1, 9, 5, 7),
-      );
+    testWidgets(
+      'Displays Connected status, reading, timestamp, and hides Reconnect',
+      (WidgetTester tester) async {
+        final reading = SensorReading(
+          topic: 'smartsynchub/sensor/temperature',
+          payload: '23.5 °C',
+          receivedAt: DateTime(2026, 12, 1, 9, 5, 7),
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SensorStatusCard(
-              broker: 'broker.hivemq.com',
-              topic: 'smartsynchub/sensor/temperature',
-              status: MqttStatus.connected,
-              latestReading: reading,
-              isOffline: false,
-              onReconnect: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SensorStatusCard(
+                status: MqttStatus.connected,
+                latestReading: reading,
+                isOffline: false,
+                onReconnect: () {},
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('Connected'), findsOneWidget);
-      expect(find.text('23.5 °C'), findsOneWidget);
-      expect(find.text('Updated: 09:05:07'), findsOneWidget);
-    });
+        expect(find.text('Connected'), findsOneWidget);
+        expect(find.text('23.5 °C'), findsOneWidget);
+        expect(find.text('Last received: 09:05:07'), findsOneWidget);
+        expect(find.text('Reconnect'), findsNothing);
+      },
+    );
 
     testWidgets('Disables Reconnect button when offline or connecting', (
       WidgetTester tester,
@@ -72,8 +68,6 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: SensorStatusCard(
-              broker: 'broker.hivemq.com',
-              topic: 'smartsynchub/sensor/temperature',
               status: MqttStatus.connected,
               latestReading: null,
               isOffline: true,
@@ -91,8 +85,6 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: SensorStatusCard(
-              broker: 'broker.hivemq.com',
-              topic: 'smartsynchub/sensor/temperature',
               status: MqttStatus.connecting,
               latestReading: null,
               isOffline: false,
@@ -116,8 +108,6 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: SensorStatusCard(
-              broker: 'broker.hivemq.com',
-              topic: 'smartsynchub/sensor/temperature',
               status: MqttStatus.error,
               latestReading: null,
               isOffline: false,
