@@ -1,5 +1,4 @@
-import 'dart:async';
-
+import 'package:flutter_app/domain/exceptions/api_exception.dart';
 import 'package:flutter_app/domain/models/routine.dart';
 import 'package:flutter_app/domain/repositories/i_routine_repository.dart';
 import 'package:flutter_app/domain/services/i_connectivity_service.dart';
@@ -45,8 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
     )..init();
     _routinesController = RoutinesController(
       routineRepository: widget.routineRepository,
-    );
-    unawaited(_routinesController.loadRoutines());
+    )..loadRoutines();
   }
 
   @override
@@ -54,6 +52,22 @@ class _HomeScreenState extends State<HomeScreen> {
     _statusController.dispose();
     _routinesController.dispose();
     super.dispose();
+  }
+
+  Future<void> _runUiAction(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is ApiException
+          ? error.message
+          : 'Operation failed. Please try again.';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
+        );
+    }
   }
 
   Future<void> _saveRoutine([Routine? existing]) async {
@@ -65,11 +79,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (result == null || !mounted) return;
 
-    if (existing == null) {
-      await _routinesController.addRoutine(result);
-    } else {
-      await _routinesController.updateRoutine(result);
-    }
+    await _runUiAction(() {
+      return existing == null
+          ? _routinesController.addRoutine(result)
+          : _routinesController.updateRoutine(result);
+    });
   }
 
   Future<void> _deleteRoutine(Routine routine) async {
@@ -83,15 +97,22 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (!confirmed || !mounted) return;
 
-    await _routinesController.deleteRoutine(routine.id);
+    await _runUiAction(() => _routinesController.deleteRoutine(routine.id));
+  }
+
+  Future<void> _toggleRoutine(Routine routine, bool value) {
+    return _runUiAction(
+      () => _routinesController.toggleRoutine(routine, value),
+    );
   }
 
   Widget _buildCurrentTab() {
     if (_selectedTab == HomeTab.routines) {
       return RoutinesTab(
-        routines: _routinesController.routines,
-        isLoading: _routinesController.isLoading,
-        onToggle: _routinesController.toggleRoutine,
+        routinesFuture: _routinesController.routinesFuture,
+        onRefresh: _routinesController.refresh,
+        onRetry: _routinesController.loadRoutines,
+        onToggle: _toggleRoutine,
         onEdit: _saveRoutine,
         onDelete: _deleteRoutine,
       );

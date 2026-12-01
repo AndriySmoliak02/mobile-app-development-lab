@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter_app/domain/exceptions/api_exception.dart';
 import 'package:flutter_app/domain/models/user.dart';
 import 'package:flutter_app/ui/screens/user_profile_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,6 +92,64 @@ void main() {
       expect(find.text('Are you sure you want to log out?'), findsNothing);
       verifyNever(() => mockMqttService.disconnect());
       verifyNever(() => mockAuthRepository.logout());
+    });
+
+    testWidgets('Shows loading indicator while profile future is pending', (
+      WidgetTester tester,
+    ) async {
+      final completer = Completer<User?>();
+      when(() => mockAuthRepository.getCurrentUser())
+          .thenAnswer((_) => completer.future);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UserProfileScreen(
+            authRepository: mockAuthRepository,
+            mqttService: mockMqttService,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      completer.complete(testUser);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text(testUser.name), findsOneWidget);
+    });
+
+    testWidgets('Shows error view on profile load failure and retries', (
+      WidgetTester tester,
+    ) async {
+      var attempts = 0;
+      when(() => mockAuthRepository.getCurrentUser()).thenAnswer((_) async {
+        attempts++;
+        if (attempts == 1) {
+          throw const ApiException('Failed to load profile.');
+        }
+        return testUser;
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UserProfileScreen(
+            authRepository: mockAuthRepository,
+            mqttService: mockMqttService,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Failed to load profile.'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(testUser.name), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
     });
   });
 }

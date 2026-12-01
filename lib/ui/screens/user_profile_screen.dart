@@ -1,6 +1,8 @@
+import 'package:flutter_app/domain/exceptions/api_exception.dart';
 import 'package:flutter_app/domain/models/user.dart';
 import 'package:flutter_app/domain/repositories/i_user_repository.dart';
 import 'package:flutter_app/domain/services/i_mqtt_service.dart';
+import 'package:flutter_app/ui/widgets/async_error_view.dart';
 import 'package:flutter_app/ui/widgets/confirm_dialog.dart';
 import 'package:flutter_app/ui/widgets/user_profile_content.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,22 +22,18 @@ class UserProfileScreen extends StatefulWidget {
 }
 
 class _UserProfileScreenState extends State<UserProfileScreen> {
-  User? _currentUser;
-  bool _isLoading = true;
+  late Future<User?> _userFuture;
   bool _isLoggingOut = false;
 
   @override
   void initState() {
     super.initState();
-    _loadUserData();
+    _userFuture = widget.authRepository.getCurrentUser()..ignore();
   }
 
-  Future<void> _loadUserData() async {
-    final user = await widget.authRepository.getCurrentUser();
-    if (!mounted) return;
+  void _retryLoad() {
     setState(() {
-      _currentUser = user;
-      _isLoading = false;
+      _userFuture = widget.authRepository.getCurrentUser()..ignore();
     });
   }
 
@@ -72,23 +70,36 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Widget _buildBody(BuildContext context) {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    return FutureBuilder<User?>(
+      future: _userFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          final error = snapshot.error;
+          final message = error is ApiException
+              ? error.message
+              : 'Failed to load profile. Please try again.';
+          return AsyncErrorView(message: message, onRetry: _retryLoad);
+        }
 
-    final currentUser = _currentUser;
-    if (currentUser == null) {
-      return NoSessionView(
-        onReturnToStart: () {
-          Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
-        },
-      );
-    }
+        final currentUser = snapshot.data;
+        if (currentUser == null) {
+          return NoSessionView(
+            onReturnToStart: () {
+              Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+            },
+          );
+        }
 
-    return UserProfileContent(
-      user: currentUser,
-      isLoggingOut: _isLoggingOut,
-      onLogout: _confirmLogout,
+        return UserProfileContent(
+          user: currentUser,
+          isLoggingOut: _isLoggingOut,
+          onLogout: _confirmLogout,
+        );
+      },
     );
   }
 

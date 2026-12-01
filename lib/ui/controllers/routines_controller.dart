@@ -6,22 +6,44 @@ class RoutinesController extends ChangeNotifier {
   final IRoutineRepository routineRepository;
 
   List<Routine> _routines = [];
-  bool _isLoading = true;
+  late Future<List<Routine>> _routinesFuture;
   bool _isMutating = false;
   bool _isDisposed = false;
 
   RoutinesController({required this.routineRepository});
 
-  List<Routine> get routines => List<Routine>.unmodifiable(_routines);
-  bool get isLoading => _isLoading;
+  Future<List<Routine>> get routinesFuture => _routinesFuture;
   bool get isMutating => _isMutating;
 
-  Future<void> loadRoutines() async {
+  Future<List<Routine>> loadRoutines() {
+    _routinesFuture = _fetchRoutines()..ignore();
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+    return _routinesFuture;
+  }
+
+  Future<void> refresh() async {
+    try {
+      await loadRoutines();
+    } catch (_) {
+      // Errors are displayed inside FutureBuilder via routinesFuture.
+    }
+  }
+
+  Future<List<Routine>> _fetchRoutines() async {
     final fetchedRoutines = await routineRepository.getAllRoutines();
-    if (_isDisposed) return;
+    if (_isDisposed) {
+      return List<Routine>.unmodifiable(_routines);
+    }
     _routines = List<Routine>.of(fetchedRoutines);
-    _isLoading = false;
-    notifyListeners();
+    return List<Routine>.unmodifiable(_routines);
+  }
+
+  void _publishCachedRoutines() {
+    _routinesFuture = Future<List<Routine>>.value(
+      List<Routine>.unmodifiable(_routines),
+    );
   }
 
   Future<void> _runMutation(Future<void> Function() action) async {
@@ -48,6 +70,7 @@ class RoutinesController extends ChangeNotifier {
       await routineRepository.addRoutine(routine);
       if (_isDisposed) return;
       _routines.add(routine);
+      _publishCachedRoutines();
     });
   }
 
@@ -58,6 +81,7 @@ class RoutinesController extends ChangeNotifier {
       final index = _routines.indexWhere((item) => item.id == updated.id);
       if (index != -1) {
         _routines[index] = updated;
+        _publishCachedRoutines();
       }
     });
   }
@@ -67,6 +91,7 @@ class RoutinesController extends ChangeNotifier {
       await routineRepository.deleteRoutine(id);
       if (_isDisposed) return;
       _routines.removeWhere((item) => item.id == id);
+      _publishCachedRoutines();
     });
   }
 
