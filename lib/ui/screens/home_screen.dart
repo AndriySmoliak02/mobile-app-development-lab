@@ -6,13 +6,12 @@ import 'package:flutter_app/domain/models/sensor_reading.dart';
 import 'package:flutter_app/domain/repositories/i_routine_repository.dart';
 import 'package:flutter_app/domain/services/i_connectivity_service.dart';
 import 'package:flutter_app/domain/services/i_mqtt_service.dart';
-import 'package:flutter_app/ui/utils/routine_icons.dart';
-import 'package:flutter_app/ui/widgets/centered_content.dart';
+import 'package:flutter_app/ui/screens/tabs/monitoring_tab.dart';
+import 'package:flutter_app/ui/screens/tabs/routines_tab.dart';
 import 'package:flutter_app/ui/widgets/confirm_dialog.dart';
+import 'package:flutter_app/ui/widgets/home_drawer.dart';
 import 'package:flutter_app/ui/widgets/offline_banner.dart';
-import 'package:flutter_app/ui/widgets/routine_card.dart';
 import 'package:flutter_app/ui/widgets/routine_form_dialog.dart';
-import 'package:flutter_app/ui/widgets/sensor_status_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -32,6 +31,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  HomeTab _selectedTab = HomeTab.routines;
   List<Routine> _routines = [];
   bool _isLoading = true;
   bool _isMutating = false;
@@ -186,68 +187,52 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Widget _buildCurrentTab() {
+    switch (_selectedTab) {
+      case HomeTab.routines:
+        return RoutinesTab(
+          routines: _routines,
+          isLoading: _isLoading,
+          onToggle: _toggleRoutine,
+          onEdit: _editRoutine,
+          onDelete: _deleteRoutine,
+        );
+      case HomeTab.monitoring:
+        return MonitoringTab(
+          broker: widget.mqttService.broker,
+          topic: widget.mqttService.topic,
+          status: _mqttStatus,
+          latestReading: _latestReading,
+          isOffline: _isOffline,
+          onReconnect: _handleReconnect,
+        );
+    }
+  }
+
   Widget _buildBody() {
     return Column(
       children: [
         OfflineBanner(isOffline: _isOffline),
         if (_isMutating) const LinearProgressIndicator(),
-        CenteredContent(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: SensorStatusCard(
-              broker: widget.mqttService.broker,
-              topic: widget.mqttService.topic,
-              status: _mqttStatus,
-              latestReading: _latestReading,
-              isOffline: _isOffline,
-              onReconnect: _handleReconnect,
-            ),
-          ),
-        ),
-        Expanded(
-          child: _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _routines.isEmpty
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'No routines yet. Tap + to add one.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                )
-              : CenteredContent(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _routines.length,
-                    itemBuilder: (context, index) {
-                      final routine = _routines[index];
-                      return RoutineCard(
-                        time: routine.time,
-                        title: routine.title,
-                        subtitle: routine.subtitle,
-                        icon: RoutineIcons.fromName(routine.icon),
-                        isActive: routine.isActive,
-                        onChanged: (bool value) =>
-                            _toggleRoutine(routine, value),
-                        onEdit: () => _editRoutine(routine),
-                        onDelete: () => _deleteRoutine(routine),
-                      );
-                    },
-                  ),
-                ),
-        ),
+        Expanded(child: _buildCurrentTab()),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final title = _selectedTab == HomeTab.routines
+        ? 'My IoT Routines'
+        : 'Sensor Monitoring';
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
+        if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+          _scaffoldKey.currentState?.closeDrawer();
+          return;
+        }
         final shouldExit = await showConfirmDialog(
           context: context,
           title: 'Exit App',
@@ -259,8 +244,17 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       },
       child: Scaffold(
+        key: _scaffoldKey,
+        drawer: HomeDrawer(
+          selectedTab: _selectedTab,
+          onTabSelected: (HomeTab tab) {
+            if (_selectedTab != tab) {
+              setState(() => _selectedTab = tab);
+            }
+          },
+        ),
         appBar: AppBar(
-          title: const Text('My IoT Routines'),
+          title: Text(title),
           actions: [
             IconButton(
               icon: const Icon(Icons.person),
@@ -271,10 +265,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         body: _buildBody(),
-        floatingActionButton: FloatingActionButton(
-          onPressed: _isMutating ? null : _addRoutine,
-          child: const Icon(Icons.add),
-        ),
+        floatingActionButton: _selectedTab == HomeTab.routines
+            ? FloatingActionButton(
+                onPressed: _isMutating ? null : _addRoutine,
+                child: const Icon(Icons.add),
+              )
+            : null,
       ),
     );
   }

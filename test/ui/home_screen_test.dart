@@ -48,6 +48,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> selectDrawerTab(WidgetTester tester, String label) async {
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+  }
+
   group('HomeScreen CRUD Widget Tests', () {
     testWidgets(
       'Shows empty state when no routines exist without seeding defaults',
@@ -331,6 +338,7 @@ void main() {
             .thenAnswer((_) => readingController.stream);
 
         await pumpHomeScreen(tester);
+        await selectDrawerTab(tester, 'Monitoring');
         expect(find.text('Waiting for sensor data...'), findsOneWidget);
 
         statusController.add(MqttStatus.connected);
@@ -359,6 +367,7 @@ void main() {
 
         await pumpHomeScreen(tester);
         verify(() => mockMqttService.connect()).called(1);
+        await selectDrawerTab(tester, 'Monitoring');
 
         connectivityController.add(false);
         await tester.pumpAndSettle();
@@ -376,11 +385,59 @@ void main() {
     ) async {
       await pumpHomeScreen(tester);
       verify(() => mockMqttService.connect()).called(1);
+      await selectDrawerTab(tester, 'Monitoring');
 
       await tester.tap(find.text('Reconnect'));
       await tester.pumpAndSettle();
 
       verify(() => mockMqttService.connect()).called(1);
+    });
+
+    testWidgets(
+      'Switches between Routines and Monitoring tabs via drawer menu',
+      (WidgetTester tester) async {
+        await pumpHomeScreen(tester, routines: const [testRoutine]);
+
+        expect(find.text('My IoT Routines'), findsOneWidget);
+        expect(find.text('07:00 AM - Morning Wakeup'), findsOneWidget);
+        expect(find.byType(FloatingActionButton), findsOneWidget);
+        expect(find.text('Live IoT Sensor'), findsNothing);
+
+        await selectDrawerTab(tester, 'Monitoring');
+
+        expect(find.text('Sensor Monitoring'), findsOneWidget);
+        expect(find.text('Live IoT Sensor'), findsOneWidget);
+        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.text('07:00 AM - Morning Wakeup'), findsNothing);
+
+        await selectDrawerTab(tester, 'Routines');
+
+        expect(find.text('My IoT Routines'), findsOneWidget);
+        expect(find.text('07:00 AM - Morning Wakeup'), findsOneWidget);
+        expect(find.byType(FloatingActionButton), findsOneWidget);
+        expect(find.text('Live IoT Sensor'), findsNothing);
+      },
+    );
+
+    testWidgets('Keeps OfflineBanner visible on Monitoring tab when offline', (
+      WidgetTester tester,
+    ) async {
+      when(() => mockConnectivityService.hasConnection())
+          .thenAnswer((_) async => false);
+
+      await pumpHomeScreen(tester);
+      expect(
+        find.text('No internet connection — limited offline mode'),
+        findsOneWidget,
+      );
+
+      await selectDrawerTab(tester, 'Monitoring');
+
+      expect(
+        find.text('No internet connection — limited offline mode'),
+        findsOneWidget,
+      );
+      expect(find.text('Offline'), findsOneWidget);
     });
 
     testWidgets('Cancels connectivity and MQTT subscriptions on dispose', (
