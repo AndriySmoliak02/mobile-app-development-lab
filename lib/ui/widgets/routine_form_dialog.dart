@@ -1,9 +1,7 @@
 import 'package:flutter_app/domain/models/routine.dart';
-import 'package:flutter_app/domain/validators/routine_validator.dart';
 import 'package:flutter_app/ui/utils/routine_icons.dart';
 import 'package:flutter_app/ui/utils/time_parser.dart';
-import 'package:flutter_app/ui/widgets/input_text_field.dart';
-import 'package:flutter_app/ui/widgets/routine_icon_picker.dart';
+import 'package:flutter_app/ui/widgets/routine_form_fields.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<Routine?> showRoutineFormDialog({
@@ -97,48 +95,18 @@ class _RoutineFormDialogState extends State<_RoutineFormDialog> {
 
     return AlertDialog(
       title: Text(isEditing ? 'Edit Routine' : 'New Routine'),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              CustomTextField(
-                label: 'Title',
-                controller: _titleController,
-                validator: RoutineValidator.validateTitle,
-              ),
-              CustomTextField(
-                label: 'Time',
-                hintText: 'Tap to pick a time',
-                controller: _timeController,
-                readOnly: true,
-                onTap: _pickTime,
-                validator: RoutineValidator.validateTime,
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.access_time),
-                  onPressed: _pickTime,
-                ),
-              ),
-              CustomTextField(
-                label: 'Actions / Description',
-                controller: _subtitleController,
-                validator: RoutineValidator.validateSubtitle,
-              ),
-              RoutineIconPicker(
-                selectedIcon: _selectedIcon,
-                onSelected: (icon) => setState(() => _selectedIcon = icon),
-              ),
-            ],
-          ),
-        ),
+      content: RoutineFormFields(
+        formKey: _formKey,
+        titleController: _titleController,
+        timeController: _timeController,
+        subtitleController: _subtitleController,
+        selectedIcon: _selectedIcon,
+        onPickTime: _pickTime,
+        onIconSelected: (icon) => setState(() => _selectedIcon = icon),
       ),
       actions: [
         TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-          },
+          onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         ElevatedButton(
