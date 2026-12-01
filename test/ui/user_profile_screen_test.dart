@@ -8,9 +8,12 @@ import '../helpers/mocks.dart';
 
 void main() {
   late MockAuthRepository mockAuthRepository;
+  late MockMqttService mockMqttService;
 
   setUp(() {
     mockAuthRepository = MockAuthRepository();
+    mockMqttService = MockMqttService();
+    stubMockMqttService(mockMqttService);
   });
 
   Future<void> pumpProfileScreen(WidgetTester tester, {User? user}) async {
@@ -22,8 +25,10 @@ void main() {
         initialRoute: '/profile',
         routes: {
           '/': (context) => const Scaffold(body: Text('Start')),
-          '/profile': (context) =>
-              UserProfileScreen(authRepository: mockAuthRepository),
+          '/profile': (context) => UserProfileScreen(
+            authRepository: mockAuthRepository,
+            mqttService: mockMqttService,
+          ),
         },
       ),
     );
@@ -67,6 +72,7 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Log Out'));
       await tester.pumpAndSettle();
 
+      verify(() => mockMqttService.disconnect()).called(1);
       verify(() => mockAuthRepository.logout()).called(1);
       expect(find.text('Start'), findsOneWidget);
     });
@@ -81,6 +87,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Are you sure you want to log out?'), findsNothing);
+      verifyNever(() => mockMqttService.disconnect());
       verifyNever(() => mockAuthRepository.logout());
     });
   });
