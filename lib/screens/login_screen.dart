@@ -49,20 +49,20 @@ class _LoginScreenState extends State<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     const Icon(
-                      Icons.home_rounded,
+                      Icons.shield_outlined,
                       size: 64,
                       color: Color(0xFF167D72),
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Ваш дім — під контролем',
+                      'Безпека оселі під контролем',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Увійдіть, щоб керувати розумними пристроями.',
+                      'Перевіряйте датчики диму, газу та протікання в одному місці.',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 32),

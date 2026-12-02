@@ -25,7 +25,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(const SmartHomeApp());
-      expect(find.text('Ваш дім — під контролем'), findsOneWidget);
+      expect(find.text('Безпека оселі під контролем'), findsOneWidget);
 
       await _tapText(tester, 'Створити акаунт');
       expect(find.text('Реєстрація'), findsOneWidget);
@@ -37,9 +37,9 @@ void main() {
       await tester.enterText(find.byType(TextFormField).at(2), 'secret123');
       await _tapText(tester, 'Створити обліковий запис');
 
-      expect(find.text('Мій розумний дім'), findsOneWidget);
-      await _tapText(tester, 'Термостат');
-      expect(find.text('Поточний стан'), findsOneWidget);
+      expect(find.text('SafeHome'), findsOneWidget);
+      await _tapText(tester, 'Датчик диму');
+      expect(find.text('Показники датчика'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
 
@@ -49,6 +49,47 @@ void main() {
       expect(find.text('Увійти'), findsOneWidget);
     });
   }
+
+  testWidgets('dashboard can add a sensor with the plus button', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const SmartHomeApp());
+    await _tapText(tester, 'Створити акаунт');
+    await tester.enterText(find.byType(TextFormField).at(0), 'Андрій');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'andrii@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(2), 'secret123');
+    await _tapText(tester, 'Створити обліковий запис');
+
+    await tester.tap(find.byTooltip('Додати датчик'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Додати датчик'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Датчик руху в гаражі',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'Гараж');
+    await tester.enterText(
+      find.byType(TextFormField).at(2),
+      'Виявляє рух у гаражі.',
+    );
+    await tester.enterText(find.byType(TextFormField).at(3), 'Руху немає');
+    await _tapText(tester, 'Зберегти датчик');
+
+    expect(find.text('Датчик руху в гаражі'), findsOneWidget);
+    expect(find.text('5 з 6'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Тривога'), findsOneWidget);
+  });
 
   testWidgets('login validates email and password', (
     WidgetTester tester,
@@ -64,7 +105,7 @@ void main() {
       find.text('Пароль має містити щонайменше 6 символів'),
       findsOneWidget,
     );
-    expect(find.text('Ваш дім — під контролем'), findsOneWidget);
+    expect(find.text('Безпека оселі під контролем'), findsOneWidget);
   });
 
   testWidgets('registration validates required fields', (

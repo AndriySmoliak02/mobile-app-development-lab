@@ -29,9 +29,9 @@ class DeviceCard extends StatelessWidget {
                   ),
                   const Spacer(),
                   Icon(
-                    device.isOn ? Icons.circle : Icons.circle_outlined,
+                    device.isOnline ? Icons.circle : Icons.circle_outlined,
                     size: 12,
-                    color: device.isOn ? accent : Colors.grey,
+                    color: device.isOnline ? accent : Colors.grey,
                   ),
                 ],
               ),
@@ -43,7 +43,12 @@ class DeviceCard extends StatelessWidget {
               Text(
                 device.value,
                 style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(color: accent, fontWeight: FontWeight.w700),
+                    ?.copyWith(
+                      color: device.hasAlert
+                          ? Theme.of(context).colorScheme.error
+                          : accent,
+                      fontWeight: FontWeight.w700,
+                    ),
               ),
             ],
           ),

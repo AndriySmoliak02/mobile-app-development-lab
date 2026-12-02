@@ -6,14 +6,16 @@ class SmartDevice {
     required this.room,
     required this.description,
     required this.icon,
-    required this.isOn,
+    required this.isOnline,
     required this.value,
+    this.hasAlert = false,
   });
 
   final String name;
   final String room;
   final String description;
   final IconData icon;
-  final bool isOn;
+  final bool isOnline;
   final String value;
+  final bool hasAlert;
 }

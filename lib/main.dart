@@ -12,7 +12,7 @@ class SmartHomeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Розумний дім — Lab 2.1',
+      title: 'SafeHome — домашня безпека',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       initialRoute: AppRoutes.login,

@@ -39,18 +39,17 @@ class DeviceDetailsScreen extends StatelessWidget {
                     const SizedBox(height: 18),
                     Text(device.description),
                     const SizedBox(height: 24),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Поточний стан'),
-                      trailing: Text(
-                        device.value,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+                    _DeviceInfoRow(
+                      label: 'Показники датчика',
+                      value: device.value,
+                      valueColor: device.hasAlert
+                          ? Theme.of(context).colorScheme.error
+                          : null,
                     ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Живлення'),
-                      trailing: Text(device.isOn ? 'Увімкнено' : 'Вимкнено'),
+                    const SizedBox(height: 16),
+                    _DeviceInfoRow(
+                      label: 'Зв’язок із датчиком',
+                      value: device.isOnline ? 'Онлайн' : 'Немає зв’язку',
                     ),
                   ],
                 ),
@@ -59,6 +58,34 @@ class DeviceDetailsScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DeviceInfoRow extends StatelessWidget {
+  const _DeviceInfoRow({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(color: valueColor, fontWeight: FontWeight.w600),
+        ),
+      ],
     );
   }
 }

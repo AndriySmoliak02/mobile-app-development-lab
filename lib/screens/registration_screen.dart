@@ -58,7 +58,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Додайте дані, щоб налаштувати свій розумний дім.',
+                      'Створіть профіль для моніторингу безпеки оселі.',
                     ),
                     const SizedBox(height: 18),
                     TextFormField(
