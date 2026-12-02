@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import 'package:lab_03/data/mock_devices.dart';
-import 'package:lab_03/data/smart_device.dart';
-import 'package:lab_03/data/storage/string_store.dart';
-import 'package:lab_03/domain/repositories/device_repository.dart';
+import 'package:lab_04/data/mock_devices.dart';
+import 'package:lab_04/data/smart_device.dart';
+import 'package:lab_04/data/storage/string_store.dart';
+import 'package:lab_04/domain/repositories/device_repository.dart';
 
 class LocalDeviceRepository implements DeviceRepository {
   const LocalDeviceRepository(this._store);

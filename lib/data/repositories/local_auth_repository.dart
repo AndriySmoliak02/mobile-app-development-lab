@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import 'package:lab_03/data/storage/string_store.dart';
-import 'package:lab_03/domain/models/user_account.dart';
-import 'package:lab_03/domain/repositories/auth_repository.dart';
-import 'package:lab_03/domain/validators/auth_validator.dart';
+import 'package:lab_04/data/storage/string_store.dart';
+import 'package:lab_04/domain/models/user_account.dart';
+import 'package:lab_04/domain/repositories/auth_repository.dart';
+import 'package:lab_04/domain/validators/auth_validator.dart';
 
 class LocalAuthRepository implements AuthRepository {
   LocalAuthRepository(this._preferences, this._secureStorage);

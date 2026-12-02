@@ -1,4 +1,4 @@
-import 'package:lab_03/data/smart_device.dart';
+import 'package:lab_04/data/smart_device.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DeviceFormDialog extends StatefulWidget {

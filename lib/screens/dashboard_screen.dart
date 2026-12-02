@@ -1,10 +1,14 @@
-import 'package:lab_03/app_routes.dart';
-import 'package:lab_03/data/smart_device.dart';
-import 'package:lab_03/domain/models/user_account.dart';
-import 'package:lab_03/domain/repositories/auth_repository.dart';
-import 'package:lab_03/domain/repositories/device_repository.dart';
-import 'package:lab_03/widgets/device_card.dart';
-import 'package:lab_03/widgets/device_form_dialog.dart';
+import 'dart:async';
+
+import 'package:lab_04/app_routes.dart';
+import 'package:lab_04/data/smart_device.dart';
+import 'package:lab_04/domain/models/user_account.dart';
+import 'package:lab_04/domain/repositories/auth_repository.dart';
+import 'package:lab_04/domain/repositories/device_repository.dart';
+import 'package:lab_04/domain/services/mqtt_sensor_service.dart';
+import 'package:lab_04/domain/services/network_status_service.dart';
+import 'package:lab_04/widgets/device_card.dart';
+import 'package:lab_04/widgets/device_form_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -12,12 +16,16 @@ class DashboardScreen extends StatefulWidget {
     required this.user,
     required this.authRepository,
     required this.deviceRepository,
+    required this.networkStatusService,
+    required this.mqttSensorService,
     super.key,
   });
 
   final UserAccount user;
   final AuthRepository authRepository;
   final DeviceRepository deviceRepository;
+  final NetworkStatusService networkStatusService;
+  final MqttSensorService mqttSensorService;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -28,11 +36,132 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isLoading = true;
   bool _isSaving = false;
   String? _errorMessage;
+  bool? _hasInternetAccess;
+  String? _networkError;
+  SensorConnectionStatus _sensorStatus = const SensorConnectionStatus(
+    SensorConnectionState.disconnected,
+  );
+  SensorReading? _latestReading;
+  StreamSubscription<bool>? _networkSubscription;
+  StreamSubscription<SensorConnectionStatus>? _sensorStatusSubscription;
+  StreamSubscription<SensorReading>? _sensorReadingSubscription;
 
   @override
   void initState() {
     super.initState();
     _loadDevices();
+    _networkSubscription = widget.networkStatusService.statusChanges.listen(
+      _handleNetworkStatus,
+      onError: (Object error, StackTrace stackTrace) {
+        _handleNetworkError(error);
+      },
+    );
+    _sensorStatusSubscription = widget.mqttSensorService.connectionStatuses
+        .listen(
+          _handleSensorStatus,
+          onError: (Object error, StackTrace stackTrace) {
+            _handleSensorStreamError(error);
+          },
+        );
+    _sensorReadingSubscription = widget.mqttSensorService.readings.listen(
+      _handleSensorReading,
+      onError: (Object error, StackTrace stackTrace) {
+        _handleSensorStreamError(error);
+      },
+    );
+    unawaited(_refreshNetworkStatus());
+  }
+
+  Future<void> _refreshNetworkStatus() async {
+    try {
+      _handleNetworkStatus(
+        await widget.networkStatusService.hasInternetAccess(),
+      );
+    } on NetworkStatusException catch (error) {
+      _handleNetworkError(error);
+    }
+  }
+
+  void _handleNetworkStatus(bool hasInternetAccess) {
+    if (!mounted || _hasInternetAccess == hasInternetAccess) {
+      return;
+    }
+    setState(() {
+      _hasInternetAccess = hasInternetAccess;
+      _networkError = null;
+    });
+    if (hasInternetAccess) {
+      unawaited(_connectSensor());
+    } else {
+      unawaited(_disconnectSensor());
+    }
+  }
+
+  void _handleNetworkError(Object error) {
+    if (!mounted) {
+      return;
+    }
+    final bool shouldDisconnect = _hasInternetAccess != false;
+    setState(() {
+      _hasInternetAccess = false;
+      _networkError = error.toString();
+    });
+    if (shouldDisconnect) {
+      unawaited(_disconnectSensor());
+    }
+  }
+
+  Future<void> _connectSensor() async {
+    try {
+      await widget.mqttSensorService.connect();
+    } on MqttSensorException catch (error) {
+      if (mounted) {
+        setState(
+          () => _sensorStatus = SensorConnectionStatus(
+            SensorConnectionState.error,
+            message: error.message,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _disconnectSensor() async {
+    try {
+      await widget.mqttSensorService.disconnect();
+    } on MqttSensorException catch (error) {
+      if (mounted) {
+        setState(
+          () => _sensorStatus = SensorConnectionStatus(
+            SensorConnectionState.error,
+            message: error.message,
+          ),
+        );
+      }
+    }
+  }
+
+  void _handleSensorStatus(SensorConnectionStatus status) {
+    if (mounted) {
+      setState(() => _sensorStatus = status);
+    }
+  }
+
+  void _handleSensorReading(SensorReading reading) {
+    if (mounted) {
+      setState(() => _latestReading = reading);
+    }
+  }
+
+  void _handleSensorStreamError(Object error) {
+    if (mounted) {
+      setState(
+        () => _sensorStatus = SensorConnectionStatus(
+          SensorConnectionState.error,
+          message: 'Помилка потоку MQTT: $error',
+        ),
+      );
+    }
   }
 
   Future<void> _loadDevices() async {
@@ -159,6 +288,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   @override
+  void dispose() {
+    unawaited(_networkSubscription?.cancel());
+    unawaited(_sensorStatusSubscription?.cancel());
+    unawaited(_sensorReadingSubscription?.cancel());
+    unawaited(widget.mqttSensorService.disconnect());
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
@@ -177,6 +315,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       body: Column(
         children: <Widget>[
+          _buildNetworkBanner(),
           if (_isSaving) const LinearProgressIndicator(),
           Expanded(child: _buildBody()),
         ],
@@ -185,6 +324,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onPressed: _isLoading || _isSaving ? null : _addDevice,
         icon: const Icon(Icons.add),
         label: const Text('Додати пристрій'),
+      ),
+    );
+  }
+
+  Widget _buildNetworkBanner() {
+    final String? message =
+        _networkError ??
+        (_hasInternetAccess == false
+            ? 'Немає інтернет-з’єднання. MQTT-дані тимчасово недоступні.'
+            : _hasInternetAccess == null
+            ? 'Перевіряємо інтернет-з’єднання…'
+            : null);
+    if (message == null) {
+      return const SizedBox.shrink();
+    }
+
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final bool hasError = _hasInternetAccess == false || _networkError != null;
+    return Container(
+      width: double.infinity,
+      color: hasError ? colors.errorContainer : colors.surfaceContainerHighest,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            hasError ? Icons.wifi_off : Icons.wifi_find,
+            color: hasError ? colors.onErrorContainer : colors.onSurface,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: hasError ? colors.onErrorContainer : colors.onSurface,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -240,6 +417,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const Text('Керуйте пристроями вашого розумного дому.'),
                   const SizedBox(height: 22),
                   _OverviewCard(deviceCount: _devices.length),
+                  const SizedBox(height: 14),
+                  _SensorCard(status: _sensorStatus, reading: _latestReading),
                   const SizedBox(height: 28),
                   Text(
                     'Пристрої',
@@ -304,8 +483,54 @@ class _OverviewCard extends StatelessWidget {
           runSpacing: 18,
           children: <Widget>[
             _OverviewValue(label: 'Пристрої', value: deviceCount.toString()),
-            const _OverviewValue(label: 'Температура', value: '21°'),
             const _OverviewValue(label: 'Безпека', value: 'У нормі'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SensorCard extends StatelessWidget {
+  const _SensorCard({required this.status, required this.reading});
+
+  final SensorConnectionStatus status;
+  final SensorReading? reading;
+
+  @override
+  Widget build(BuildContext context) {
+    final String connectionLabel = switch (status.state) {
+      SensorConnectionState.disconnected => 'Від’єднано від брокера',
+      SensorConnectionState.connecting => 'Підключення до MQTT…',
+      SensorConnectionState.connected => 'Підключено до брокера HiveMQ',
+      SensorConnectionState.error => status.message ?? 'Помилка MQTT',
+    };
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: <Widget>[
+            const Icon(Icons.thermostat, size: 32),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Температура з MQTT',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(reading?.payload ?? 'Очікуємо показання…'),
+                  const SizedBox(height: 4),
+                  Text(
+                    connectionLabel,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

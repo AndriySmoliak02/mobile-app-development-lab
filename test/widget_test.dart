@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lab_03/data/repositories/local_auth_repository.dart';
-import 'package:lab_03/data/repositories/local_device_repository.dart';
-import 'package:lab_03/data/storage/string_store.dart';
-import 'package:lab_03/domain/models/user_account.dart';
-import 'package:lab_03/domain/repositories/auth_repository.dart';
-import 'package:lab_03/domain/repositories/device_repository.dart';
-import 'package:lab_03/main.dart';
+import 'package:lab_04/data/repositories/local_auth_repository.dart';
+import 'package:lab_04/data/repositories/local_device_repository.dart';
+import 'package:lab_04/data/storage/string_store.dart';
+import 'package:lab_04/domain/models/user_account.dart';
+import 'package:lab_04/domain/repositories/auth_repository.dart';
+import 'package:lab_04/domain/repositories/device_repository.dart';
+import 'package:lab_04/domain/services/mqtt_sensor_service.dart';
+import 'package:lab_04/domain/services/network_status_service.dart';
+import 'package:lab_04/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _MemoryStringStore implements StringStore {
@@ -25,23 +29,106 @@ class _MemoryStringStore implements StringStore {
   }
 }
 
+class _FakeNetworkStatusService implements NetworkStatusService {
+  final StreamController<bool> _statusController =
+      StreamController<bool>.broadcast();
+  bool internetAvailable = true;
+
+  @override
+  Future<bool> hasInternetAccess() async => internetAvailable;
+
+  @override
+  Stream<bool> get statusChanges => _statusController.stream;
+
+  void setInternetAvailable(bool value) {
+    internetAvailable = value;
+    if (!_statusController.isClosed) {
+      _statusController.add(value);
+    }
+  }
+
+  Future<void> close() => _statusController.close();
+}
+
+class _FakeMqttSensorService implements MqttSensorService {
+  final StreamController<SensorConnectionStatus> _statusController =
+      StreamController<SensorConnectionStatus>.broadcast();
+  final StreamController<SensorReading> _readingController =
+      StreamController<SensorReading>.broadcast();
+  int connectCount = 0;
+  int disconnectCount = 0;
+
+  bool get hasReadingListener => _readingController.hasListener;
+
+  @override
+  Stream<SensorConnectionStatus> get connectionStatuses =>
+      _statusController.stream;
+
+  @override
+  Stream<SensorReading> get readings => _readingController.stream;
+
+  @override
+  Future<void> connect() async {
+    connectCount += 1;
+    if (!_statusController.isClosed) {
+      _statusController.add(
+        const SensorConnectionStatus(SensorConnectionState.connected),
+      );
+    }
+  }
+
+  @override
+  Future<void> disconnect() async {
+    disconnectCount += 1;
+    if (!_statusController.isClosed) {
+      _statusController.add(
+        const SensorConnectionStatus(SensorConnectionState.disconnected),
+      );
+    }
+  }
+
+  void publish(String payload) {
+    if (!_readingController.isClosed) {
+      _readingController.add(
+        SensorReading(payload: payload, receivedAt: DateTime.now()),
+      );
+    }
+  }
+
+  Future<void> close() async {
+    await _statusController.close();
+    await _readingController.close();
+  }
+}
+
 void main() {
   late _MemoryStringStore preferences;
   late _MemoryStringStore secureStorage;
   late AuthRepository authRepository;
   late DeviceRepository deviceRepository;
+  late _FakeNetworkStatusService networkStatusService;
+  late _FakeMqttSensorService mqttSensorService;
 
   setUp(() {
     preferences = _MemoryStringStore();
     secureStorage = _MemoryStringStore();
     authRepository = LocalAuthRepository(preferences, secureStorage);
     deviceRepository = LocalDeviceRepository(preferences);
+    networkStatusService = _FakeNetworkStatusService();
+    mqttSensorService = _FakeMqttSensorService();
+  });
+
+  tearDown(() async {
+    await networkStatusService.close();
+    await mqttSensorService.close();
   });
 
   SmartHomeApp createApp({UserAccount? initialUser}) {
     return SmartHomeApp(
       authRepository: authRepository,
       deviceRepository: deviceRepository,
+      networkStatusService: networkStatusService,
+      mqttSensorService: mqttSensorService,
       initialUser: initialUser,
     );
   }
@@ -79,6 +166,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('andrii@example.com'), findsOneWidget);
       await _tapText(tester, 'Вийти');
+      expect(find.text('Вийти з акаунта?'), findsOneWidget);
+      await _tapText(tester, 'Скасувати');
+      expect(find.text('andrii@example.com'), findsOneWidget);
+      await _tapText(tester, 'Вийти');
+      await tester.tap(find.text('Вийти').last);
+      await tester.pumpAndSettle();
       expect(find.text('Увійти'), findsOneWidget);
     });
   }
@@ -146,6 +239,93 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Ваш дім — під контролем'), findsOneWidget);
+  });
+
+  testWidgets('login is blocked when there is no internet access', (
+    WidgetTester tester,
+  ) async {
+    networkStatusService.internetAvailable = false;
+    await tester.pumpWidget(createApp());
+
+    await _enterField(tester, 0, 'andrii@example.com');
+    await _enterField(tester, 1, 'secret123');
+    await _tapText(tester, 'Увійти');
+
+    expect(
+      find.text('Для входу потрібне активне інтернет-з’єднання.'),
+      findsOneWidget,
+    );
+    expect(find.text('Ваш дім — під контролем'), findsOneWidget);
+  });
+
+  testWidgets('offline auto-login shows warning and skips MQTT connection', (
+    WidgetTester tester,
+  ) async {
+    final UserAccount user = await authRepository.register(
+      name: 'Андрій Смоляк',
+      email: 'andrii@example.com',
+      password: 'secret123',
+    );
+    networkStatusService.internetAvailable = false;
+
+    await tester.pumpWidget(createApp(initialUser: user));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Доброго дня, Андрій Смоляк!'), findsOneWidget);
+    expect(
+      find.text('Немає інтернет-з’єднання. MQTT-дані тимчасово недоступні.'),
+      findsOneWidget,
+    );
+    expect(mqttSensorService.connectCount, 0);
+  });
+
+  testWidgets('dashboard reacts to live internet status changes', (
+    WidgetTester tester,
+  ) async {
+    final UserAccount user = await authRepository.register(
+      name: 'Андрій Смоляк',
+      email: 'andrii@example.com',
+      password: 'secret123',
+    );
+
+    await tester.pumpWidget(createApp(initialUser: user));
+    await tester.pumpAndSettle();
+    expect(mqttSensorService.connectCount, 1);
+
+    networkStatusService.setInternetAvailable(false);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Немає інтернет-з’єднання. MQTT-дані тимчасово недоступні.'),
+      findsOneWidget,
+    );
+    expect(mqttSensorService.disconnectCount, greaterThan(0));
+
+    networkStatusService.setInternetAvailable(true);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Немає інтернет-з’єднання. MQTT-дані тимчасово недоступні.'),
+      findsNothing,
+    );
+    expect(mqttSensorService.connectCount, 2);
+  });
+
+  testWidgets('MQTT readings are displayed on the dashboard', (
+    WidgetTester tester,
+  ) async {
+    final UserAccount user = await authRepository.register(
+      name: 'Андрій Смоляк',
+      email: 'andrii@example.com',
+      password: 'secret123',
+    );
+
+    await tester.pumpWidget(createApp(initialUser: user));
+    await tester.pumpAndSettle();
+    expect(mqttSensorService.hasReadingListener, isTrue);
+    mqttSensorService.publish('22.6 °C');
+    await tester.pumpAndSettle();
+
+    expect(find.text('22.6 °C'), findsOneWidget);
+    expect(mqttSensorService.connectCount, 1);
   });
 
   testWidgets('registration blocks invalid name and short password', (

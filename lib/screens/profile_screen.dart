@@ -1,7 +1,7 @@
-import 'package:lab_03/app_routes.dart';
-import 'package:lab_03/domain/models/user_account.dart';
-import 'package:lab_03/domain/repositories/auth_repository.dart';
-import 'package:lab_03/widgets/primary_button.dart';
+import 'package:lab_04/app_routes.dart';
+import 'package:lab_04/domain/models/user_account.dart';
+import 'package:lab_04/domain/repositories/auth_repository.dart';
+import 'package:lab_04/widgets/primary_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -22,6 +22,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isSigningOut = false;
 
   Future<void> _signOut() async {
+    final bool confirmed =
+        await showDialog<bool>(
+          context: context,
+          builder: (BuildContext context) => AlertDialog(
+            title: const Text('Вийти з акаунта?'),
+            content: const Text('Ви впевнені, що хочете завершити сесію?'),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Скасувати'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Вийти'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed || !mounted) {
+      return;
+    }
+
     setState(() => _isSigningOut = true);
     try {
       await widget.authRepository.signOut();

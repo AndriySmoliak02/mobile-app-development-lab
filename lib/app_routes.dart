@@ -1,12 +1,14 @@
-import 'package:lab_03/data/smart_device.dart';
-import 'package:lab_03/domain/models/user_account.dart';
-import 'package:lab_03/domain/repositories/auth_repository.dart';
-import 'package:lab_03/domain/repositories/device_repository.dart';
-import 'package:lab_03/screens/dashboard_screen.dart';
-import 'package:lab_03/screens/device_details_screen.dart';
-import 'package:lab_03/screens/login_screen.dart';
-import 'package:lab_03/screens/profile_screen.dart';
-import 'package:lab_03/screens/registration_screen.dart';
+import 'package:lab_04/data/smart_device.dart';
+import 'package:lab_04/domain/models/user_account.dart';
+import 'package:lab_04/domain/repositories/auth_repository.dart';
+import 'package:lab_04/domain/repositories/device_repository.dart';
+import 'package:lab_04/domain/services/mqtt_sensor_service.dart';
+import 'package:lab_04/domain/services/network_status_service.dart';
+import 'package:lab_04/screens/dashboard_screen.dart';
+import 'package:lab_04/screens/device_details_screen.dart';
+import 'package:lab_04/screens/login_screen.dart';
+import 'package:lab_04/screens/profile_screen.dart';
+import 'package:lab_04/screens/registration_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppRoutes {
@@ -21,6 +23,8 @@ Route<void> generateAppRoute(
   RouteSettings settings, {
   required AuthRepository authRepository,
   required DeviceRepository deviceRepository,
+  required NetworkStatusService networkStatusService,
+  required MqttSensorService mqttSensorService,
   UserAccount? initialUser,
 }) {
   final Widget page = switch (settings.name) {
@@ -35,6 +39,8 @@ Route<void> generateAppRoute(
                   : initialUser!,
               authRepository: authRepository,
               deviceRepository: deviceRepository,
+              networkStatusService: networkStatusService,
+              mqttSensorService: mqttSensorService,
             )
           : const _UnknownRouteScreen(),
     AppRoutes.profile when settings.arguments is UserAccount => ProfileScreen(
@@ -44,7 +50,10 @@ Route<void> generateAppRoute(
     AppRoutes.deviceDetails when settings.arguments is SmartDevice =>
       DeviceDetailsScreen(device: settings.arguments! as SmartDevice),
     AppRoutes.deviceDetails => const _UnknownRouteScreen(),
-    AppRoutes.login => LoginScreen(authRepository: authRepository),
+    AppRoutes.login => LoginScreen(
+      authRepository: authRepository,
+      networkStatusService: networkStatusService,
+    ),
     _ => const _UnknownRouteScreen(),
   };
 

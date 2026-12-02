@@ -1,7 +1,7 @@
-import 'package:lab_03/app_routes.dart';
-import 'package:lab_03/domain/repositories/auth_repository.dart';
-import 'package:lab_03/domain/validators/auth_validator.dart';
-import 'package:lab_03/widgets/primary_button.dart';
+import 'package:lab_04/app_routes.dart';
+import 'package:lab_04/domain/repositories/auth_repository.dart';
+import 'package:lab_04/domain/validators/auth_validator.dart';
+import 'package:lab_04/widgets/primary_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class RegistrationScreen extends StatefulWidget {

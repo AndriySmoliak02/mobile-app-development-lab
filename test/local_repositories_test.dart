@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lab_03/data/repositories/local_auth_repository.dart';
-import 'package:lab_03/data/repositories/local_device_repository.dart';
-import 'package:lab_03/data/smart_device.dart';
-import 'package:lab_03/data/storage/string_store.dart';
-import 'package:lab_03/domain/repositories/auth_repository.dart';
+import 'package:lab_04/data/repositories/local_auth_repository.dart';
+import 'package:lab_04/data/repositories/local_device_repository.dart';
+import 'package:lab_04/data/smart_device.dart';
+import 'package:lab_04/data/storage/string_store.dart';
+import 'package:lab_04/domain/repositories/auth_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _MemoryStringStore implements StringStore {

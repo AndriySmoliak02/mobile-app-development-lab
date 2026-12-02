@@ -1,13 +1,19 @@
-import 'package:lab_03/app_routes.dart';
-import 'package:lab_03/domain/repositories/auth_repository.dart';
-import 'package:lab_03/domain/validators/auth_validator.dart';
-import 'package:lab_03/widgets/primary_button.dart';
+import 'package:lab_04/app_routes.dart';
+import 'package:lab_04/domain/repositories/auth_repository.dart';
+import 'package:lab_04/domain/services/network_status_service.dart';
+import 'package:lab_04/domain/validators/auth_validator.dart';
+import 'package:lab_04/widgets/primary_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({required this.authRepository, super.key});
+  const LoginScreen({
+    required this.authRepository,
+    required this.networkStatusService,
+    super.key,
+  });
 
   final AuthRepository authRepository;
+  final NetworkStatusService networkStatusService;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -38,6 +44,18 @@ class _LoginScreenState extends State<LoginScreen> {
       _errorMessage = null;
     });
     try {
+      final bool hasInternet = await widget.networkStatusService
+          .hasInternetAccess();
+      if (!hasInternet) {
+        if (mounted) {
+          setState(
+            () => _errorMessage =
+                'Для входу потрібне активне інтернет-з’єднання.',
+          );
+        }
+        return;
+      }
+
       final user = await widget.authRepository.signIn(
         email: _emailController.text,
         password: _passwordController.text,
@@ -51,6 +69,10 @@ class _LoginScreenState extends State<LoginScreen> {
         (_) => false,
         arguments: user,
       );
+    } on NetworkStatusException catch (error) {
+      if (mounted) {
+        setState(() => _errorMessage = error.message);
+      }
     } on AuthRepositoryException catch (error) {
       if (mounted) {
         setState(() => _errorMessage = error.message);

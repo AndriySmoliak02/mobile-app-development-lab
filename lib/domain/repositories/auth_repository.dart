@@ -1,4 +1,4 @@
-import 'package:lab_03/domain/models/user_account.dart';
+import 'package:lab_04/domain/models/user_account.dart';
 
 abstract interface class AuthRepository {
   Future<UserAccount?> currentUser();
